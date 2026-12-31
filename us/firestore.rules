@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // A room's id is a hash of the couple's pairing code, so it can't be guessed,
+    // and rooms can never be listed. Everything inside is encrypted on the phones.
+    function sealed() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['t', 'd']) && d.keys().hasAll(['t', 'd'])
+        && d.t is int && d.d is bytes;
+    }
+    match /rooms/{room} {
+      allow get: if true;
+      allow create, update: if room.matches('^[0-9a-f]{64}$') && sealed();
+
+      match /{kind}/{id} {
+        allow read: if true;
+        allow create: if kind in ['notes', 'photos', 'mend'] && sealed();
+        allow delete: if kind in ['notes', 'photos', 'mend'];
+      }
+    }
+  }
+}
